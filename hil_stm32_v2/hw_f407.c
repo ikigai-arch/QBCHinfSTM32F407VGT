@@ -110,7 +110,7 @@ static void gpio_out(GPIO_TypeDef *g, uint32_t pin)
 
 void hw_safe_gpio_early(void)
 {
-    RCC->AHB1ENR |= RCC_AHB1ENR_GPIOAEN | RCC_AHB1ENR_GPIOCEN | RCC_AHB1ENR_GPIOEEN;
+    RCC->AHB1ENR |= RCC_AHB1ENR_GPIOAEN | RCC_AHB1ENR_GPIOCEN | RCC_AHB1ENR_GPIOEEN | RCC_AHB1ENR_GPIOBEN;
     (void)RCC->AHB1ENR;
     gpio_out(GPIOA, PIN_PWM_PA);     /* PA8 LOW (R26 juga menarik LED TLP250 ke OFF) */
     gpio_out(GPIOC, PIN_K1_PC);

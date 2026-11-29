@@ -25,16 +25,16 @@
 
 /* ---------------- Rantai sensing (default dari [SCH] lembar analog) ----------------
  * x = a*kode + b. Ganti dengan hasil kalibrasi T3 (Tabel 4.9) lewat perintah "cal".
- *  V_OUT : R19/(R18+R37) = 10k/600k = 1/60         -> a = 3.3/4095*60   [V/kode]
+ *  V_OUT : R19/(R18+R37) = 10k/660k = 1/66         -> a = 3.3/4095*66   [V/kode]
  *  V_IN  : R7/R5 = 10k/100k = 1/10                  -> a = 3.3/4095*10
- *  I_IN  : R23 5 mOhm x (R6/R2 = 30k/1k = 30) = 0,15 V/A -> a = 3.3/4095/0.15
- *  I_OUT : R29 20 mOhm x (R16/R14 = 30)       = 0,60 V/A -> a = 3.3/4095/0.60
+ *  I_IN  : R23 5 mOhm x (R6/R2 = 33k/1k = 33) = 0,165 V/A -> a = 3.3/4095/0.165
+ *  I_OUT : R29 20 mOhm x (R16/R14 = 33)       = 0,66 V/A -> a = 3.3/4095/0.66
  * Skala penuh ADC (3,3 V): Vo 198 V, Vin 33 V, Iin 22 A, Iout 5,5 A.
  * Catatan: v1 memakai VO_SCALE = 88,96 (placeholder) -> salah 48 %. */
-#define CAL_VO_A    (3.3f/4095.0f*60.0f)
+#define CAL_VO_A    (3.3f/4095.0f*66.0f)
 #define CAL_VIN_A   (3.3f/4095.0f*10.0f)
-#define CAL_IIN_A   (3.3f/4095.0f/0.15f)
-#define CAL_IOUT_A  (3.3f/4095.0f/0.60f)
+#define CAL_IIN_A   (3.3f/4095.0f/0.165f)
+#define CAL_IOUT_A  (3.3f/4095.0f/0.66f)
 #define CAL_VO_B    0.0f
 #define CAL_VIN_B   0.0f
 #define CAL_IIN_B   0.0f
@@ -42,7 +42,7 @@
 
 /* NTC: J1 (pin2 = +3,3 V PCB) -> NTC -> node -> R11 10k ke GND, lalu R12 3,9k + C7 100 nF ke PA7.
  * Jenis NTC tidak tertulis di skematik. TODO verifikasi: diasumsikan 10 kOhm @25 C, B = 3950. */
-#define NTC_R0_OHM      10000.0f
+#define NTC_R0_OHM      20000.0f
 #define NTC_T0_K        298.15f
 #define NTC_BETA        3950.0f
 #define NTC_RPULL_OHM   10000.0f        /* R11 */
