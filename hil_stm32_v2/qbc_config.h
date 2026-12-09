@@ -33,8 +33,11 @@
  * Catatan: v1 memakai VO_SCALE = 88,96 (placeholder) -> salah 48 %. */
 #define CAL_VO_A    (3.3f/4095.0f*66.0f)
 #define CAL_VIN_A   (3.3f/4095.0f*10.0f)
-#define CAL_IIN_A   (3.3f/4095.0f/0.165f)
-#define CAL_IOUT_A  (3.3f/4095.0f/0.66f)
+/* KOREKSI UJI E2 (9 Des 2026): board membaca iin 7,6x dan iout 2,3x terlalu besar (perbandingan PSU dan DC load,
+ * Vin 12 V, beban 135 ohm). Penyebab fisik belum ketemu; koreksi sementara lewat a dibagi faktor. a_iin = nominal/7,6,
+ * a_iout = nominal/2,3. Untuk iout rasio belum konsisten antar duty -> verifikasi ulang (lihat panduan). */
+#define CAL_IIN_A   (3.3f/4095.0f/0.165f/7.6f)
+#define CAL_IOUT_A  (3.3f/4095.0f/0.66f/2.3f)
 #define CAL_VO_B    0.0f
 #define CAL_VIN_B   0.0f
 #define CAL_IIN_B   0.0f
