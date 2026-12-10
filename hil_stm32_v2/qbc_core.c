@@ -347,6 +347,9 @@ void qbc_isr(const qbc_raw_t *raw, qbc_out_t *out)
     vin_real  = cal[CH_VIN].a  * (float)raw->vin  + cal[CH_VIN].b;
     iin_real  = cal[CH_IIN].a  * (float)raw->iin  + cal[CH_IIN].b;
     iout_real = cal[CH_IOUT].a * (float)raw->iout + cal[CH_IOUT].b;
+    /* Dead zone sensor iout: relai K2 terbuka -> arus pasti 0; kode ADC di bawah ambang -> 0.
+       Tanpa ini offset kalibrasi b (cal iout a b) tampil sebagai arus palsu (~0,07 A) saat arus nol. */
+    if (!k2 || raw->iout < IOUT_DZ_CODE) iout_real = 0.0f;
     if ((tick % 100u) == 1u) {                    /* suhu lambat: cukup tiap 10 ms (logf mahal) */
         float t = ntc_temp(raw->temp);
         // float t = ntc_temp(1024);
