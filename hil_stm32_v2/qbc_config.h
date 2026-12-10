@@ -39,6 +39,10 @@
 #define CAL_VIN_B   0.0f
 #define CAL_IIN_B   0.0f
 #define CAL_IOUT_B  0.0f
+/* Ambang dead zone iout (kode ADC mentah): kode < IOUT_DZ_CODE dianggap arus 0.
+ * Dari kalibrasi: cal iout a=0,00062 b=0,073 -> 135 ohm duty 0 (~0,079 A) memberi kode ~ (0,079-b)/a ~ 10,
+ * jadi ambang harus di bawah itu tetapi di atas derau nol ADC. Dipilih 4 (~ (0,079-0,073)/a * 0,4). Ubah di sini bila perlu. */
+#define IOUT_DZ_CODE 4u
 
 /* NTC: J1 (pin2 = +3,3 V PCB) -> NTC -> node -> R11 10k ke GND, lalu R12 3,9k + C7 100 nF ke PA7.
  * Jenis NTC tidak tertulis di skematik. TODO verifikasi: diasumsikan 10 kOhm @25 C, B = 3950. */
