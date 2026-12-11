@@ -100,8 +100,6 @@ void setup()
     tx_puts("# T,ms,state,ctrl,flags,vref,vo,vin,iin,iout,temp,duty,vo_min,vo_max,faults,isr_us,isr_us_max,ctrl_cyc,ovr,sat_ms\r\n");
 }
 
-static const char *last_stall = 0;   /* teks diagnosa ISR_STALL terakhir; dicetak ulang saat terminal tersambung */
-
 void loop()
 {
     static char line[256];
@@ -118,14 +116,11 @@ void loop()
             tx_puts("# link USB tersambung (reset terakhir: ");
             tx_puts(hw_reset_cause());
             tx_puts(")\r\n");
-            if (last_stall) tx_puts(last_stall);
         }
         last_dtr = dtr;
     }
 
     poll_rx();
-
-    { const char *sd = hw_stall_diag(); if (sd) { last_stall = sd; tx_puts(sd); } }
 
     /* event (prioritas), lalu keluaran raw/dump, lalu telemetri */
     int n;
