@@ -1066,11 +1066,11 @@ int qbc_command(const char *line, char *r, int n)
         if (st != ST_OFF) { put_s(r, n, 0, "ERR cal hanya saat OFF\r\n"); return 1; }
         {
             float ca = (float)atof(tok[2]), cb = (float)atof(tok[3]);
-            float nom = (ch == CH_VO) ? CAL_VO_A : (ch == CH_VIN) ? CAL_VIN_A : (ch == CH_IIN) ? CAL_IIN_A : CAL_IOUT_NOM_A;
+            float nom = (ch == CH_VO) ? CAL_VO_A : (ch == CH_VIN) ? CAL_VIN_A : (ch == CH_IIN) ? CAL_IIN_NOM_A : CAL_IOUT_NOM_A;
             /* batas lama 0,5..1,5x nominal menolak a iout terkalibrasi (0,00029 = 0,22x nominal: gain sensor
              * sebenarnya jauh di bawah skematik). iout kini 0,1..1,5x; kanal lain tetap 0,5..1,5x. */
-            float lo = (ch == CH_IOUT) ? 0.1f : 0.5f;
-            if (!(ca > lo * nom && ca < 1.5f * nom)) { put_s(r, n, 0, ch == CH_IOUT ? "ERR a iout di luar 0,1..1,5x nominal skematik, cek ulang\r\n" : "ERR a menyimpang >50% dari skematik, cek ulang\r\n"); return 1; }
+            float lo = (ch == CH_IOUT || ch == CH_IIN) ? 0.1f : 0.5f;
+            if (!(ca > lo * nom && ca < 1.5f * nom)) { put_s(r, n, 0, (ch == CH_IOUT || ch == CH_IIN) ? "ERR a iin/iout di luar 0,1..1,5x nominal skematik, cek ulang\r\n" : "ERR a menyimpang >50% dari skematik, cek ulang\r\n"); return 1; }
             if (!(cb > -1.0f && cb < 1.0f)) { put_s(r, n, 0, "ERR b di luar -1..1\r\n"); return 1; }
             cal[ch].a = ca; cal[ch].b = cb;
         }
