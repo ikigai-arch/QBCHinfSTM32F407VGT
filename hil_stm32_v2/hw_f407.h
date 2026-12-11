@@ -21,8 +21,9 @@ extern "C" {
 
 void     hw_safe_gpio_early(void);   /* PANGGIL PALING AWAL: semua keluaran daya LOW */
 void     hw_init(void);              /* TIM1 PWM 10 kHz + ADC1 injected + NVIC; PWM tetap mati */
-void     hw_iwdg_start(void);        /* watchdog ~100 ms (tidak bisa dimatikan setelah start) */
+void     hw_iwdg_start(void);        /* watchdog ~500 ms (tidak bisa dimatikan setelah start) */
 void     hw_service(uint32_t now_ms);/* dari loop: watchdog + deteksi ISR macet + statistik */
+void     hw_trace(uint32_t stage);   /* tandai bagian loop() (1..8) di register cadangan, untuk diagnosa reset IWDG */
 void     hw_kill(void);              /* PWM mati (MOE=0) + K1 dibuka, langsung di register */
 uint32_t hw_isr_count(void);
 uint32_t hw_overruns(void);

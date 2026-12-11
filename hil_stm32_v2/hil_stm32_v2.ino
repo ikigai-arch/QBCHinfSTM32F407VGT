@@ -67,9 +67,17 @@ static char rxl[80];
 static uint8_t rxn = 0;
 static char rep[1400];
 
+static volatile bool oled_enabled = true;      /* perintah "oled off|on": uji A/B apakah I2C OLED penyebab reset */
+
 static void handle_line(void)
 {
     rxl[rxn] = 0;
+    if (strcmp(rxl, "oled off") == 0 || strcmp(rxl, "oled on") == 0) {
+        oled_enabled = (rxl[5] == 'o' && rxl[6] == 'n');
+        tx_puts(oled_enabled ? "OK oled on\r\n" : "OK oled off (update layar dihentikan)\r\n");
+        rxn = 0;
+        return;
+    }
     if (qbc_command(rxl, rep, sizeof(rep))) tx_puts(rep);
     rxn = 0;
 }
@@ -217,7 +225,9 @@ void loop()
     static int last_dtr = -1;
     uint32_t now = millis();
 
+    hw_trace(1);
     hw_service(now);               /* watchdog + deteksi ISR macet */
+    hw_trace(2);
 
     int dtr = Serial.dtr() ? 1 : 0;
     if (dtr != last_dtr) {
@@ -230,8 +240,10 @@ void loop()
         last_dtr = dtr;
     }
 
+    hw_trace(3);
     poll_rx();
 
+    hw_trace(4);
     /* event (prioritas), lalu keluaran raw/dump, lalu telemetri */
     int n;
     while (tx_free() > 300u && (n = qbc_poll_event(line, sizeof(line))) > 0) tx_put(line, n);
@@ -239,6 +251,7 @@ void loop()
         if ((n = qbc_poll_output(line, sizeof(line))) <= 0) break;
         tx_put(line, n);
     }
+    hw_trace(5);
     if (tx_free() > 300u && (n = qbc_poll_telemetry(now, line, sizeof(line))) > 0) tx_put(line, n);
 
     if (txdrop && tx_free() > 100u) {
@@ -247,6 +260,7 @@ void loop()
         txdrop = 0;
         tx_put(t, m);
     }
+    hw_trace(6);
     tx_flush();
     (void)last_ms;
 
@@ -254,6 +268,7 @@ void loop()
     if(now - prevTimeWriteBuff >= INTERVAL_WRITE_BUFFER_DISPLAY)
     {
         prevTimeWriteBuff = now;
+        hw_trace(7);
         Oled_Write_Buffer();
     }
     
@@ -261,6 +276,6 @@ void loop()
     if(now - prevTimeUpdateDisplay >= INTERVAL_UPDATE_DISPLAY)
     {
         prevTimeUpdateDisplay = now;
-        Oled_Update_Display();
+        if (oled_enabled) { hw_trace(8); Oled_Update_Display(); }
     }
 }
