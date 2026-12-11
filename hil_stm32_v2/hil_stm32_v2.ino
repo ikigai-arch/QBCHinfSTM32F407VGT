@@ -104,6 +104,17 @@ uint8_t oled_tx_page = 0;
 /*===== Membuat struct untuk menyimpan data telemetri =====*/
 qbc_snapshot_t telemetry_data;
 
+/* Format angka tanpa printf float: newlib-nano (default Arduino STM32) tidak
+ * mendukung "%f", hasilnya string kosong sehingga angka OLED tidak muncul. */
+static void fmt1(char *dst, size_t n, float v, const char *unit)
+{
+    if (!(v == v)) v = 0.0f;                       /* NaN -> 0 */
+    int32_t x = (int32_t)(v * 10.0f + (v < 0 ? -0.5f : 0.5f));
+    const char *sg = "";
+    if (x < 0) { sg = "-"; x = -x; }
+    snprintf(dst, n, "%s%ld.%ld%s", sg, (long)(x / 10), (long)(x % 10), unit);
+}
+
 static void Oled_Update_Display(void)
 {
 	if(oled_is_transmitting) {
@@ -152,22 +163,22 @@ static void Oled_Write_Buffer(void)
         u8g2.drawLine(83, 0, 83, 63);
 
         u8g2.drawStr(11, 13, "Vin");
-        snprintf(buff, sizeof(buff), "%.1fV", vin_avg);
+        fmt1(buff, sizeof(buff), vin_avg, "V");
         u8g2.drawStr(4, 27, buff);
         u8g2.drawStr(53, 13, "Iin");
-        snprintf(buff, sizeof(buff), "%.1fA", iin_avg);
+        fmt1(buff, sizeof(buff), iin_avg, "A");
         u8g2.drawStr(46, 27, buff);
         u8g2.drawStr(7, 46, "Vout");
-        snprintf(buff, sizeof(buff), "%.1fV", vo_avg);
+        fmt1(buff, sizeof(buff), vo_avg, "V");
         u8g2.drawStr(0, 60, buff);
         u8g2.drawStr(49, 46, "Iout");
-        snprintf(buff, sizeof(buff), "%.1fA", iout_avg);
+        fmt1(buff, sizeof(buff), iout_avg, "A");
         u8g2.drawStr(46, 60, buff);
         u8g2.drawStr(92, 45, "Duty");
-        snprintf(buff, sizeof(buff), "%.1f%%", duty_avg);
+        fmt1(buff, sizeof(buff), duty_avg, "%");
         u8g2.drawStr(85, 60, buff);
         u8g2.drawStr(93, 13, "Eff.");
-        snprintf(buff, sizeof(buff), "%.1f%%", 0.0);
+        fmt1(buff, sizeof(buff), efficiency, "%");
         u8g2.drawStr(85, 27, buff);
 
         oled_tx_page = 0;
