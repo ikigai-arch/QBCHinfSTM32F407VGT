@@ -35,6 +35,18 @@ enum qbc_state {
     ST_PWMTEST = 5, ST_DISARM = 6, ST_FAULT = 7
 };
 
+/* Menambahkan variable struct global agar nilai pada Oled sama dengan Telemetry */
+typedef struct {
+    uint32_t n;
+    float vo;
+    float vin;
+    float iin;
+    float iout;
+    float duty;
+    float vomax;
+    float vomin;
+} qbc_snapshot_t;
+
 /* bit fault (latched) */
 #define F_OVP        (1u << 0)
 #define F_OCP_IN_F   (1u << 1)
@@ -77,6 +89,9 @@ float       qbc_duty(void);
 const char *qbc_state_name(int s);
 const char *qbc_fault_name(int bit);
 uint32_t    qbc_ticks(void);
+
+/* Membuat fungsi getter agar oled bisa mengakses nilai di telemetry */
+void qbc_get_snapshot(qbc_snapshot_t *data);
 
 #ifdef __cplusplus
 }

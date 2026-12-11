@@ -21,6 +21,9 @@
  */
 #include <Arduino.h>
 
+#include "src/U8g2/src/U8g2lib.h" //OLED
+#include "Wire.h"
+
 extern "C" {
 #include "qbc_core.h"
 #include "qbc_config.h"
@@ -85,12 +88,108 @@ static void poll_rx(void)
     }
 }
 
+/*===== Membuat Scheduller sederhana =====*/
+#define INTERVAL_UPDATE_DISPLAY         20
+#define INTERVAL_WRITE_BUFFER_DISPLAY   500
+uint32_t prevTimeWriteBuff = 0;
+uint32_t prevTimeUpdateDisplay = 0;
+
+/*===== Membuat Constructor Oled =====*/
+U8G2_SH1106_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, U8X8_PIN_NONE);
+
+/*===== Pengiriman Data OLED di pecah supaya meminimalisir blocking =====*/
+bool oled_is_transmitting = false;
+uint8_t oled_tx_page = 0;
+
+/*===== Membuat struct untuk menyimpan data telemetri =====*/
+qbc_snapshot_t telemetry_data;
+
+static void Oled_Update_Display(void)
+{
+	if(oled_is_transmitting) {
+		u8g2.updateDisplayArea(0, oled_tx_page, 16, 1);
+		oled_tx_page++;
+		
+		if(oled_tx_page >= 8) {
+			oled_is_transmitting = false;
+		}
+	}
+}
+
+static void Oled_Write_Buffer(void)
+{
+    char buff[20];
+    qbc_get_snapshot(&telemetry_data);
+
+    if (telemetry_data.n > 0)
+    {
+        float efficiency = 0.0f;
+
+        float vo_avg = telemetry_data.vo / telemetry_data.n;
+        float vin_avg = telemetry_data.vin / telemetry_data.n;
+        float iin_avg = telemetry_data.iin / telemetry_data.n;
+        float iout_avg = telemetry_data.iout / telemetry_data.n;
+        float duty_avg = (telemetry_data.duty / telemetry_data.n) * 100;
+
+        float p_in = vin_avg * iin_avg;
+        float p_out = vo_avg * iout_avg;
+
+        if(p_in > 0.1f)
+        {
+            efficiency = (p_out / p_in) * 100.0f;
+        }
+
+        u8g2.clearBuffer();
+
+        u8g2.setFontMode(1);
+        u8g2.setBitmapMode(1);
+        u8g2.setFont(u8g2_font_t0_14_tr);
+        u8g2.drawLine(0, 31, 128, 31);
+        u8g2.drawLine(43, 0, 43, 63);
+        u8g2.drawLine(0, 32, 127, 32);
+        u8g2.drawLine(44, 0, 44, 63);
+        u8g2.drawLine(82, 0, 82, 63);
+        u8g2.drawLine(83, 0, 83, 63);
+
+        u8g2.drawStr(11, 13, "Vin");
+        snprintf(buff, sizeof(buff), "%.1fV", vin_avg);
+        u8g2.drawStr(4, 27, buff);
+        u8g2.drawStr(53, 13, "Iin");
+        snprintf(buff, sizeof(buff), "%.1fA", iin_avg);
+        u8g2.drawStr(46, 27, buff);
+        u8g2.drawStr(7, 46, "Vout");
+        snprintf(buff, sizeof(buff), "%.1fV", vo_avg);
+        u8g2.drawStr(0, 60, buff);
+        u8g2.drawStr(49, 46, "Iout");
+        snprintf(buff, sizeof(buff), "%.1fA", iout_avg);
+        u8g2.drawStr(46, 60, buff);
+        u8g2.drawStr(92, 45, "Duty");
+        snprintf(buff, sizeof(buff), "%.1f%%", duty_avg);
+        u8g2.drawStr(85, 60, buff);
+        u8g2.drawStr(93, 13, "Eff.");
+        snprintf(buff, sizeof(buff), "%.1f%%", 0.0);
+        u8g2.drawStr(85, 27, buff);
+
+        oled_tx_page = 0;
+        oled_is_transmitting = true;
+    }
+}
+
 void setup()
 {
     hw_safe_gpio_early();          /* PA8, K1, K2, kipas = LOW sebelum apa pun */
     Serial.begin(115200);          /* baud diabaikan USB CDC */
     qbc_init();
     hw_init();                     /* TIM1 jalan dengan MOE = 0 (PWM LOW), ADC + ISR aktif */
+    
+    Wire.setSCL(PB10);
+    Wire.setSDA(PB11);
+    Wire.begin();
+    u8g2.setI2CAddress(0x3C << 1);
+    u8g2.begin();
+
+    Oled_Write_Buffer();
+
     hw_iwdg_start();
     qbc_set_reset_cause(hw_reset_cause());   /* teks boot dibuang bila USB belum tersambung; 'st' dan baris link menampilkan lagi */
     tx_puts("\r\n# " QBC_FW_VERSION "\r\n# reset: ");
@@ -139,4 +238,18 @@ void loop()
     }
     tx_flush();
     (void)last_ms;
+
+    /*===== Membuat Schedule Write Buffer Oled =====*/
+    if(now - prevTimeWriteBuff >= INTERVAL_WRITE_BUFFER_DISPLAY)
+    {
+        prevTimeWriteBuff = now;
+        Oled_Write_Buffer();
+    }
+    
+    /*===== Membuat Schedule Update Display Oled =====*/
+    if(now - prevTimeUpdateDisplay >= INTERVAL_UPDATE_DISPLAY)
+    {
+        prevTimeUpdateDisplay = now;
+        Oled_Update_Display();
+    }
 }

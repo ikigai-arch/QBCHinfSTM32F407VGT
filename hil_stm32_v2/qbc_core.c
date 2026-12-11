@@ -351,6 +351,7 @@ void qbc_isr(const qbc_raw_t *raw, qbc_out_t *out)
     iout_real = cal[CH_IOUT].a * (float)raw->iout + cal[CH_IOUT].b;
     if ((tick % 100u) == 1u) {                    /* suhu lambat: cukup tiap 10 ms (logf mahal) */
         float t = ntc_temp(raw->temp);
+        // float t = ntc_temp(1024);
         ntc_bad = (t != t);
         temp = ntc_bad ? 25.0f : t;
     }
@@ -1139,4 +1140,18 @@ int qbc_command(const char *line, char *r, int n)
     put_s(r, n, 0, "ERR perintah tidak dikenal (ketik help)\r\n");
     return 1;
 #undef OKQ
+}
+
+void qbc_get_snapshot(qbc_snapshot_t *data)
+{
+    if (data == NULL) return;
+
+    data->n     = snap.n;
+    data->vo    = snap.vo;
+    data->vin   = snap.vin;
+    data->iin   = snap.iin;
+    data->iout  = snap.iout;
+    data->duty  = snap.duty;
+    data->vomax = snap.vomax;
+    data->vomin = snap.vomin;
 }

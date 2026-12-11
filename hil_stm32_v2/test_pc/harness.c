@@ -250,7 +250,7 @@ static void boot(int hw)
 {
     board_reset(hw);
     qbc_init();
-    { char rp[200]; qbc_command("cal iout 0.001343 0", rp, sizeof rp); }   /* harness memakai skala nominal; cal terkalibrasi diuji terpisah */
+    { char rp[200]; { char cm[48]; snprintf(cm, sizeof cm, "cal iout %.7f 0", (double)CAL_IOUT_NOM_A); qbc_command(cm, rp, sizeof rp); } }   /* harness memakai skala nominal; cal terkalibrasi diuji terpisah */
     ev_clear();
     run_ms(5, NULL);
 }
@@ -315,7 +315,7 @@ static void t_boot_safe(void)
     board_reset(1);
     /* sebelum qbc_init: keluaran default (struct nol) */
     qbc_init();
-    { char rp[200]; qbc_command("cal iout 0.001343 0", rp, sizeof rp); }   /* harness memakai skala nominal; cal terkalibrasi diuji terpisah */
+    { char rp[200]; { char cm[48]; snprintf(cm, sizeof cm, "cal iout %.7f 0", (double)CAL_IOUT_NOM_A); qbc_command(cm, rp, sizeof rp); } }   /* harness memakai skala nominal; cal terkalibrasi diuji terpisah */
     for (i = 0; i < 20000; i++) {       /* 2 s */
         tick1(); check_inv();
         if (B.out.pwm_en || B.out.k1 || B.out.k2 || B.out.duty != 0.0f) bad++;
