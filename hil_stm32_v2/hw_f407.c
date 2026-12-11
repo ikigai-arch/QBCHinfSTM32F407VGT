@@ -282,6 +282,14 @@ void hw_kill(void) { emergency_off(); }
 void hw_service(uint32_t now_ms)
 {
     uint32_t c = isr_count;
+    static int primed = 0;
+    if (!primed) {                  /* panggilan pertama: mulai pengawasan dari sini. Tanpa ini last_isr_change_ms = 0
+                                       dan, bila ISR belum sempat jalan (count 0), now_ms >= 3 langsung ISR_STALL palsu */
+        primed = 1;
+        last_isr_seen = c;
+        last_isr_change_ms = now_ms;
+        return;
+    }
     if (c != last_isr_seen) {
         last_isr_seen = c;
         last_isr_change_ms = now_ms;
