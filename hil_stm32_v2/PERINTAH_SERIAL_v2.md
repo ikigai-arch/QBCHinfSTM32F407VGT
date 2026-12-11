@@ -148,7 +148,7 @@ iout 0,0013431 A/kode, b = 0.
 T,ms,state,ctrl,flags,vref,vo,vin,iin,iout,temp,duty,vo_min,vo_max,faults,isr_us,isr_us_max,ctrl_cyc,ovr,sat_ms
 ```
 - vo, vin, iin, iout, duty: rata-rata semua sampel 100 µs di jendela itu; vo_min/vo_max: ekstrem di jendela.
-- `flags` (bit): 0 SIM, 1 anti-windup, 2 K1, 3 K2, 4 kipas, 5 PWM aktif, 6 link USB, 7 NTC rusak.
+- `flags` (bit): 0 SIM, 1 anti-windup, 2 K1, 3 K2, 4 kipas, 5 PWM aktif, 6 link USB, 7 NTC rusak, 8 PVD: VDD MCU pernah < ~2,9 V sejak boot (latch; indikasi rail logika jatuh).
 - `isr_us`: lama ISR terakhir; `isr_us_max`: maksimum sejak boot; `ctrl_cyc`: siklus CPU pengendali
   terakhir (DWT) untuk Tabel siklus CPU; `ovr`: periode PWM yang terlewat ISR; `sat_ms`: total waktu duty
   CL jenuh atas.

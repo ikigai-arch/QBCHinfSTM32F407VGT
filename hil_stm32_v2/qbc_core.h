@@ -60,6 +60,7 @@ void        qbc_init(void);
 void        qbc_isr(const qbc_raw_t *raw, qbc_out_t *out);
 int         qbc_command(const char *line, char *reply, int replylen);
 void        qbc_set_reset_cause(const char *cause);  /* teks sebab reset, tampil di 'st' */
+void        qbc_set_pvd(int seen);                   /* VDD pernah < ~2,9 V (PVD, latch sejak boot) */
 void        qbc_set_link(int connected);             /* status DTR USB, dari loop */
 void        qbc_external_fault(uint32_t fmask);      /* dari lapisan HW (mis. ISR macet) */
 void        qbc_hw_stats(uint32_t isr_cycles, uint32_t overruns, uint32_t sysclk_hz, int hse);

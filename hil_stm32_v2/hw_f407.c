@@ -116,10 +116,14 @@ void hw_safe_gpio_early(void)
     /* sebab reset (sekali) */
     {
         uint32_t csr = RCC->CSR;
+        /* F4: POR/PDR menyetel PORRSTF *dan* BORRSTF; brownout murni (VDD turun ke ambang BOR lalu pulih,
+         * tanpa jatuh ke PDR) hanya BORRSTF. Maka POR diperiksa lebih dulu, kalau tidak setiap power-on
+         * terbaca BROWNOUT. */
         if (csr & RCC_CSR_IWDGRSTF)      rst_cause = "WATCHDOG(IWDG)";
+        else if (csr & RCC_CSR_WWDGRSTF) rst_cause = "WATCHDOG(WWDG)";
         else if (csr & RCC_CSR_SFTRSTF)  rst_cause = "SOFTWARE";
-        else if (csr & RCC_CSR_BORRSTF)  rst_cause = "BROWNOUT";
         else if (csr & RCC_CSR_PORRSTF)  rst_cause = "POWER-ON";
+        else if (csr & RCC_CSR_BORRSTF)  rst_cause = "BROWNOUT";
         else if (csr & RCC_CSR_PINRSTF)  rst_cause = "PIN-NRST";
         else rst_cause = "LAIN";
         RCC->CSR |= RCC_CSR_RMVF;
@@ -250,6 +254,16 @@ void ADC_IRQHandler(void)
 /* ======================================================================================
  *  Watchdog & pengawas ISR (dipanggil dari loop)
  * ====================================================================================== */
+/* PVD: komparator VDD di dalam chip. PLS=7 -> ~2,9 V (turun). PVDO=1 saat VDD < ambang.
+ * Dipolling dari loop() dan di-latch; bila VDD sempat < 2,9 V tanpa reset, flag tetap tampil di st/telemetri. */
+static void pvd_start(void)
+{
+    RCC->APB1ENR |= RCC_APB1ENR_PWREN;
+    (void)RCC->APB1ENR;
+    PWR->CR = (PWR->CR & ~PWR_CR_PLS) | PWR_CR_PLS_LEV7 | PWR_CR_PVDE;
+}
+static int pvd_seen = 0;
+
 void hw_iwdg_start(void)
 {
     DBGMCU->APB1FZ |= DBGMCU_APB1_FZ_DBG_IWDG_STOP;     /* debugger berhenti -> watchdog ikut berhenti */
@@ -259,7 +273,9 @@ void hw_iwdg_start(void)
     IWDG->KR  = 0xAAAAu;
     IWDG->KR  = 0xCCCCu;
     iwdg_on = 1;
+    pvd_start();
 }
+
 
 void hw_kill(void) { emergency_off(); }
 
@@ -276,6 +292,8 @@ void hw_service(uint32_t now_ms)
         if (TIM1->BDTR & TIM_BDTR_MOE) emergency_off();
         if (!stall_reported) { qbc_external_fault(F_ISR_STALL); stall_reported = 1; }
     }
+    if (PWR->CSR & PWR_CSR_PVDO) { pvd_seen = 1; }
+    qbc_set_pvd(pvd_seen);
     qbc_hw_stats(isr_cyc, ovr_count, SystemCoreClock, clk_hse);
 }
 

@@ -34,11 +34,12 @@
 #define CAL_VO_A    (3.3f/4095.0f*60.0f)
 #define CAL_VIN_A   (3.3f/4095.0f*10.0f)
 #define CAL_IIN_A   (3.3f/4095.0f/0.15f)
-#define CAL_IOUT_A  (3.3f/4095.0f/0.60f)
+#define CAL_IOUT_NOM_A (3.3f/4095.0f/0.60f)   /* nominal skematik, dasar batas validasi perintah cal */
+#define CAL_IOUT_A  0.00029f                  /* fit 3 titik (9 Des): R = 0,667*S + 0,07 terhadap a lama 0,00044 */
 #define CAL_VO_B    0.0f
 #define CAL_VIN_B   0.0f
 #define CAL_IIN_B   0.0f
-#define CAL_IOUT_B  0.0f
+#define CAL_IOUT_B  0.07f                     /* offset; di nol arus ditutup dead zone IOUT_DZ_CODE (PR #7) */
 
 /* NTC: J1 (pin2 = +3,3 V PCB) -> NTC -> node -> R11 10k ke GND, lalu R12 3,9k + C7 100 nF ke PA7.
  * Jenis NTC tidak tertulis di skematik. TODO verifikasi: diasumsikan 10 kOhm @25 C, B = 3950. */
