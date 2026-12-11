@@ -8,6 +8,7 @@
  *   CNT = ARR    : update event berikutnya -> duty baru berlaku  (= unit delay z^-1 di MIL-2/PIL)
  * Jika ISR selesai setelah update event, duty baru tertunda satu periode lagi -> dihitung "overrun".
  */
+#include <stdio.h>                  /* snprintf (jejak reset IWDG) */
 #include "hw_f407.h"
 #include "qbc_core.h"
 #include "qbc_config.h"
