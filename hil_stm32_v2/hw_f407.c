@@ -8,6 +8,7 @@
  *   CNT = ARR    : update event berikutnya -> duty baru berlaku  (= unit delay z^-1 di MIL-2/PIL)
  * Jika ISR selesai setelah update event, duty baru tertunda satu periode lagi -> dihitung "overrun".
  */
+#include <stdio.h>
 #include "hw_f407.h"
 #include "qbc_core.h"
 #include "qbc_config.h"
@@ -277,6 +278,33 @@ void hw_iwdg_start(void)
 }
 
 
+/* Diagnosa ISR_STALL: foto register saat stall terdeteksi, dicetak oleh loop() (.ino) karena ISR/teks
+ * boot tidak boleh memblok. Berisi: waktu, hitungan ISR, TIM1 (CR1,DIER,SR,CNT,BDTR,CCR4), ADC1 (SR,CR1,CR2),
+ * NVIC ADC (enable, pending), PRIMASK, sysclk, HSE. */
+static char     stall_diag[200];
+static volatile int stall_diag_ready = 0;
+static void stall_snapshot(uint32_t now_ms, uint32_t c)
+{
+    uint32_t irq = (uint32_t)ADC_IRQn;
+    snprintf(stall_diag, sizeof stall_diag,
+             "# ISR_STALL diag t=%lu cnt=%lu last=%lu TIM1 cr1=%lx dier=%lx sr=%lx cnt=%lu bdtr=%lx ccr4=%lu "
+             "ADC sr=%lx cr1=%lx cr2=%lx NVIC en=%lu pend=%lu primask=%lu clk=%lu hse=%d\r\n",
+             (unsigned long)now_ms, (unsigned long)c, (unsigned long)last_isr_change_ms,
+             (unsigned long)TIM1->CR1, (unsigned long)TIM1->DIER, (unsigned long)TIM1->SR, (unsigned long)TIM1->CNT,
+             (unsigned long)TIM1->BDTR, (unsigned long)TIM1->CCR4,
+             (unsigned long)ADC1->SR, (unsigned long)ADC1->CR1, (unsigned long)ADC1->CR2,
+             (unsigned long)((NVIC->ISER[irq >> 5] >> (irq & 31u)) & 1u),
+             (unsigned long)((NVIC->ISPR[irq >> 5] >> (irq & 31u)) & 1u),
+             (unsigned long)__get_PRIMASK(), (unsigned long)SystemCoreClock, clk_hse);
+    stall_diag_ready = 1;
+}
+const char *hw_stall_diag(void)
+{
+    if (!stall_diag_ready) return 0;
+    stall_diag_ready = 0;
+    return stall_diag;
+}
+
 void hw_kill(void) { emergency_off(); }
 
 void hw_service(uint32_t now_ms)
@@ -298,7 +326,7 @@ void hw_service(uint32_t now_ms)
     } else if ((uint32_t)(now_ms - last_isr_change_ms) >= 3u) {
         /* ISR kontrol berhenti >= 3 ms (30 periode): PWM tidak terkendali -> matikan langsung */
         if (TIM1->BDTR & TIM_BDTR_MOE) emergency_off();
-        if (!stall_reported) { qbc_external_fault(F_ISR_STALL); stall_reported = 1; }
+        if (!stall_reported) { stall_snapshot(now_ms, c); qbc_external_fault(F_ISR_STALL); stall_reported = 1; }
     }
     if (PWR->CSR & PWR_CSR_PVDO) { pvd_seen = 1; }
     qbc_set_pvd(pvd_seen);

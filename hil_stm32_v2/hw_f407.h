@@ -30,6 +30,7 @@ uint32_t hw_isr_cycles(void);
 uint32_t hw_sysclk(void);
 int      hw_clock_is_hse(void);
 const char *hw_reset_cause(void);    /* dibaca sekali saat boot */
+const char *hw_stall_diag(void);     /* teks diagnosa ISR_STALL sekali, atau 0 */
 uint32_t qbc_hw_cycles(void);        /* DWT->CYCCNT */
 
 #ifdef __cplusplus
