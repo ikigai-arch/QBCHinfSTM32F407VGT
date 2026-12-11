@@ -8,6 +8,7 @@
  *   CNT = ARR    : update event berikutnya -> duty baru berlaku  (= unit delay z^-1 di MIL-2/PIL)
  * Jika ISR selesai setelah update event, duty baru tertunda satu periode lagi -> dihitung "overrun".
  */
+#include <stdio.h>                  /* snprintf (jejak reset IWDG) */
 #include "hw_f407.h"
 #include "qbc_core.h"
 #include "qbc_config.h"
@@ -36,9 +37,11 @@ static uint32_t arr_plus1 = 16800u;
 static float    ticks_per_us = 168.0f;
 static int      clk_hse = -1;
 static const char *rst_cause = "?";
+static char        rst_buf[120];
 static uint32_t last_isr_seen = 0, last_isr_change_ms = 0;
 static int      stall_reported = 0;
 static int      iwdg_on = 0;
+#define IWDG_RELOAD_MS 500u      /* 100 -> 500: satu transaksi I2C OLED yang kena timeout HAL (~100 ms) tidak lagi mereset board */
 
 /* ======================================================================================
  *  Clock: HSE 8 MHz (DevEBox) -> 168 MHz, USB 48 MHz. Cadangan HSI 16 MHz.
@@ -119,16 +122,36 @@ void hw_safe_gpio_early(void)
     gpio_out(GPIOE, PIN_TRIG_PE);
     gpio_out(GPIOE, PIN_ISR_PE);
 
+    /* register cadangan RTC (BKP0R-3R): jejak yang selamat dari reset IWDG */
+    RCC->APB1ENR |= RCC_APB1ENR_PWREN;
+    (void)RCC->APB1ENR;
+    PWR->CR |= PWR_CR_DBP;
+
     /* sebab reset (sekali) */
     {
         uint32_t csr = RCC->CSR;
+        /* F4: POR/PDR menyetel PORRSTF *dan* BORRSTF; brownout murni (VDD turun ke ambang BOR lalu pulih,
+         * tanpa jatuh ke PDR) hanya BORRSTF. Maka POR diperiksa lebih dulu, kalau tidak setiap power-on
+         * terbaca BROWNOUT. */
         if (csr & RCC_CSR_IWDGRSTF)      rst_cause = "WATCHDOG(IWDG)";
+        else if (csr & RCC_CSR_WWDGRSTF) rst_cause = "WATCHDOG(WWDG)";
         else if (csr & RCC_CSR_SFTRSTF)  rst_cause = "SOFTWARE";
-        else if (csr & RCC_CSR_BORRSTF)  rst_cause = "BROWNOUT";
         else if (csr & RCC_CSR_PORRSTF)  rst_cause = "POWER-ON";
+        else if (csr & RCC_CSR_BORRSTF)  rst_cause = "BROWNOUT";
         else if (csr & RCC_CSR_PINRSTF)  rst_cause = "PIN-NRST";
         else rst_cause = "LAIN";
         RCC->CSR |= RCC_CSR_RMVF;
+        /* Jejak loop sebelum reset: stage = bagian loop() yang terakhir dimasuki (hw_trace), kick_ms = millis
+         * saat IWDG terakhir di-kick, isr = hitungan ISR saat itu, stall = ISR_STALL sempat terdeteksi. */
+        if ((csr & RCC_CSR_IWDGRSTF) && (RTC->BKP0R >> 28) == 0xBu) {
+            static const char *const nm[] = { "?", "HWSVC", "DTR", "RX", "EVT", "TLM", "TXFLUSH", "OLEDW", "OLEDU" };
+            uint32_t sg = RTC->BKP0R & 0xFu;
+            snprintf(rst_buf, sizeof rst_buf, "WATCHDOG(IWDG) stage=%s kick_ms=%lu isr_kick=%lu stall=%lu",
+                     nm[sg < 9u ? sg : 0u], (unsigned long)RTC->BKP1R, (unsigned long)RTC->BKP2R,
+                     (unsigned long)(RTC->BKP3R & 1u));
+            rst_cause = rst_buf;
+        }
+        RTC->BKP0R = 0;
     }
 }
 
@@ -256,32 +279,59 @@ void ADC_IRQHandler(void)
 /* ======================================================================================
  *  Watchdog & pengawas ISR (dipanggil dari loop)
  * ====================================================================================== */
+/* PVD: komparator VDD di dalam chip. PLS=7 -> ~2,9 V (turun). PVDO=1 saat VDD < ambang.
+ * Dipolling dari loop() dan di-latch; bila VDD sempat < 2,9 V tanpa reset, flag tetap tampil di st/telemetri. */
+static void pvd_start(void)
+{
+    RCC->APB1ENR |= RCC_APB1ENR_PWREN;
+    (void)RCC->APB1ENR;
+    PWR->CR = (PWR->CR & ~PWR_CR_PLS) | PWR_CR_PLS_LEV7 | PWR_CR_PVDE;
+}
+static int pvd_seen = 0;
+
 void hw_iwdg_start(void)
 {
     DBGMCU->APB1FZ |= DBGMCU_APB1_FZ_DBG_IWDG_STOP;     /* debugger berhenti -> watchdog ikut berhenti */
     IWDG->KR  = 0x5555u;
     IWDG->PR  = 3u;                                      /* LSI/32 ~ 1 kHz */
-    IWDG->RLR = 100u;                                    /* ~100 ms (LSI 17-47 kHz -> 68-188 ms) */
+    IWDG->RLR = IWDG_RELOAD_MS;                          /* ~500 ms (LSI 17-47 kHz -> 340-940 ms) */
     IWDG->KR  = 0xAAAAu;
     IWDG->KR  = 0xCCCCu;
     iwdg_on = 1;
+    pvd_start();
 }
+
+
+void hw_trace(uint32_t stage) { RTC->BKP0R = 0xB0000000u | stage; }
 
 void hw_kill(void) { emergency_off(); }
 
 void hw_service(uint32_t now_ms)
 {
     uint32_t c = isr_count;
+    static int primed = 0;
+    if (!primed) {                  /* panggilan pertama: mulai pengawasan dari sini. Tanpa ini last_isr_change_ms = 0
+                                       dan, bila ISR belum sempat jalan (count 0), now_ms >= 3 langsung ISR_STALL palsu */
+        primed = 1;
+        last_isr_seen = c;
+        last_isr_change_ms = now_ms;
+        return;
+    }
     if (c != last_isr_seen) {
         last_isr_seen = c;
         last_isr_change_ms = now_ms;
         stall_reported = 0;
-        if (iwdg_on) IWDG->KR = 0xAAAAu;                 /* kick HANYA jika ISR kontrol hidup */
+        if (iwdg_on) {                                   /* kick HANYA jika ISR kontrol hidup */
+            IWDG->KR = 0xAAAAu;
+            RTC->BKP1R = now_ms; RTC->BKP2R = c;         /* jejak untuk sebab reset berikutnya */
+        }
     } else if ((uint32_t)(now_ms - last_isr_change_ms) >= 3u) {
         /* ISR kontrol berhenti >= 3 ms (30 periode): PWM tidak terkendali -> matikan langsung */
         if (TIM1->BDTR & TIM_BDTR_MOE) emergency_off();
-        if (!stall_reported) { qbc_external_fault(F_ISR_STALL); stall_reported = 1; }
+        if (!stall_reported) { qbc_external_fault(F_ISR_STALL); stall_reported = 1; RTC->BKP3R = 1u; }
     }
+    if (PWR->CSR & PWR_CSR_PVDO) { pvd_seen = 1; }
+    qbc_set_pvd(pvd_seen);
     qbc_hw_stats(isr_cyc, ovr_count, SystemCoreClock, clk_hse);
 }
 

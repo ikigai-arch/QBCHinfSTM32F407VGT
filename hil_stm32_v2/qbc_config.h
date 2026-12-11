@@ -33,12 +33,18 @@
  * Catatan: v1 memakai VO_SCALE = 88,96 (placeholder) -> salah 48 %. */
 #define CAL_VO_A    (3.3f/4095.0f*66.0f)
 #define CAL_VIN_A   (3.3f/4095.0f*10.0f)
-#define CAL_IIN_A   (3.3f/4095.0f/0.165f)
-#define CAL_IOUT_A  (3.3f/4095.0f/0.66f)
+#define CAL_IIN_NOM_A (3.3f/4095.0f/0.165f)   /* nominal skematik, dasar batas validasi perintah cal */
+#define CAL_IIN_A   0.000655f                 /* hasil kalibrasi: cal iin 0.000655 0.007 */
+#define CAL_IOUT_NOM_A (3.3f/4095.0f/0.66f)   /* nominal skematik, dasar batas validasi perintah cal */
+#define CAL_IOUT_A  0.00029f                  /* fit 3 titik (9 Des): R = 0,667*S + 0,07 terhadap a lama 0,00044 */
 #define CAL_VO_B    0.0f
 #define CAL_VIN_B   0.0f
-#define CAL_IIN_B   0.0f
-#define CAL_IOUT_B  0.0f
+#define CAL_IIN_B   0.007f
+#define CAL_IOUT_B  0.07f                     /* offset; di nol arus ditutup dead zone IOUT_DZ_CODE (PR #7) */
+/* Ambang dead zone iout (kode ADC mentah): kode < IOUT_DZ_CODE dianggap arus 0.
+ * Dari kalibrasi: cal iout a=0,00062 b=0,073 -> 135 ohm duty 0 (~0,079 A) memberi kode ~ (0,079-b)/a ~ 10,
+ * jadi ambang harus di bawah itu tetapi di atas derau nol ADC. Dipilih 4 (~ (0,079-0,073)/a * 0,4). Ubah di sini bila perlu. */
+#define IOUT_DZ_CODE 4u
 
 /* NTC: J1 (pin2 = +3,3 V PCB) -> NTC -> node -> R11 10k ke GND, lalu R12 3,9k + C7 100 nF ke PA7.
  * Jenis NTC tidak tertulis di skematik. TODO verifikasi: diasumsikan 10 kOhm @25 C, B = 3950. */

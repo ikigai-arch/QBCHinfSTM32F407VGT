@@ -23,6 +23,8 @@ static lim_t lim;
 
 static volatile int   ntc_check   = 1;
 static volatile int   noload_chk  = 1;
+static volatile int   pvd_seen = 0;
+static const char    *rst_cause_txt = "?";   /* sebab reset terakhir (dari RCC->CSR saat boot) */
 static volatile int   link_stop   = 1;
 static volatile int   fan_mode    = 0;    /* 0 auto, 1 on, 2 off */
 static volatile float drate       = OL_DRATE_DEFAULT;
@@ -347,6 +349,9 @@ void qbc_isr(const qbc_raw_t *raw, qbc_out_t *out)
     vin_real  = cal[CH_VIN].a  * (float)raw->vin  + cal[CH_VIN].b;
     iin_real  = cal[CH_IIN].a  * (float)raw->iin  + cal[CH_IIN].b;
     iout_real = cal[CH_IOUT].a * (float)raw->iout + cal[CH_IOUT].b;
+    /* Dead zone sensor iout: relai K2 terbuka -> arus pasti 0; kode ADC di bawah ambang -> 0.
+       Tanpa ini offset kalibrasi b (cal iout a b) tampil sebagai arus palsu (~0,07 A) saat arus nol. */
+    if (!k2 || raw->iout < IOUT_DZ_CODE) iout_real = 0.0f;
     if ((tick % 100u) == 1u) {                    /* suhu lambat: cukup tiap 10 ms (logf mahal) */
         float t = ntc_temp(raw->temp);
         // float t = ntc_temp(1024);
@@ -571,6 +576,8 @@ void qbc_isr(const qbc_raw_t *raw, qbc_out_t *out)
  *  API loop
  * ====================================================================================== */
 void qbc_set_link(int connected) { link_ok = connected ? 1 : 0; }
+void qbc_set_pvd(int seen) { pvd_seen = seen ? 1 : 0; }
+void qbc_set_reset_cause(const char *c) { if (c) rst_cause_txt = c; }
 void qbc_external_fault(uint32_t f) { ext_fault |= f; }
 void qbc_hw_stats(uint32_t isr_cycles, uint32_t overruns, uint32_t sysclk_hz, int hse)
 {
@@ -721,7 +728,7 @@ int qbc_poll_telemetry(uint32_t now_ms, char *b, int n)
     if (snap.n == 0) return 0;
     k = 1.0f / (float)snap.n;
     flags = (uint32_t)sim_on | ((uint32_t)ctrl_aw() << 1) | ((uint32_t)k1 << 2) | ((uint32_t)k2 << 3) |
-            ((uint32_t)fan << 4) | ((uint32_t)pwm_en << 5) | ((uint32_t)link_ok << 6) | ((uint32_t)ntc_bad << 7);
+            ((uint32_t)fan << 4) | ((uint32_t)pwm_en << 5) | ((uint32_t)link_ok << 6) | ((uint32_t)ntc_bad << 7) | ((uint32_t)pvd_seen << 8);
     mhz = hw_sysclk ? hw_sysclk / 1000000u : 168u;
     pos = put_s(b, n, pos, "T,");  pos = put_u(b, n, pos, now_ms);
     pos = put_s(b, n, pos, ",");   pos = put_s(b, n, pos, qbc_state_name(st));
@@ -932,6 +939,8 @@ static int print_status(char *r, int n)
     pos = put_s(r, n, pos, " first=");    pos = fmt_faults(r, n, pos, fault_first);
     pos = put_s(r, n, pos, " ovr=");      pos = put_u(r, n, pos, hw_ovr);
     pos = put_s(r, n, pos, " cap=");      pos = put_u(r, n, pos, (uint32_t)cap_state);
+    pos = put_s(r, n, pos, " rst=");      pos = put_s(r, n, pos, rst_cause_txt);
+    pos = put_s(r, n, pos, " pvd=");      pos = put_u(r, n, pos, (uint32_t)pvd_seen);
     put_s(r, n, pos, "\r\n");
     return 1;
 }
@@ -1057,8 +1066,12 @@ int qbc_command(const char *line, char *r, int n)
         if (st != ST_OFF) { put_s(r, n, 0, "ERR cal hanya saat OFF\r\n"); return 1; }
         {
             float ca = (float)atof(tok[2]), cb = (float)atof(tok[3]);
-            float nom = (ch == CH_VO) ? CAL_VO_A : (ch == CH_VIN) ? CAL_VIN_A : (ch == CH_IIN) ? CAL_IIN_A : CAL_IOUT_A;
-            if (!(ca > 0.5f * nom && ca < 1.5f * nom)) { put_s(r, n, 0, "ERR a menyimpang >50% dari skematik, cek ulang\r\n"); return 1; }
+            float nom = (ch == CH_VO) ? CAL_VO_A : (ch == CH_VIN) ? CAL_VIN_A : (ch == CH_IIN) ? CAL_IIN_NOM_A : CAL_IOUT_NOM_A;
+            /* batas lama 0,5..1,5x nominal menolak a iout terkalibrasi (0,00029 = 0,22x nominal: gain sensor
+             * sebenarnya jauh di bawah skematik). iout kini 0,1..1,5x; kanal lain tetap 0,5..1,5x. */
+            float lo = (ch == CH_IOUT || ch == CH_IIN) ? 0.1f : 0.5f;
+            if (!(ca > lo * nom && ca < 1.5f * nom)) { put_s(r, n, 0, (ch == CH_IOUT || ch == CH_IIN) ? "ERR a iin/iout di luar 0,1..1,5x nominal skematik, cek ulang\r\n" : "ERR a menyimpang >50% dari skematik, cek ulang\r\n"); return 1; }
+            if (!(cb > -1.0f && cb < 1.0f)) { put_s(r, n, 0, "ERR b di luar -1..1\r\n"); return 1; }
             cal[ch].a = ca; cal[ch].b = cb;
         }
         put_s(r, n, 0, "OK (tidak tersimpan setelah reset; salin ke qbc_config.h)\r\n");
