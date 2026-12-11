@@ -1466,7 +1466,7 @@ Plant: model rata-rata qbc_sim.c, Vin 18 V, R 135 Ohm, set parasitik 'hw' kecual
     > v 150                  OK
     > cl                     OK
       E,407,STATE,RUN_CL
-    ST state=RUN_CL ctrl=HINF vo=149.65 vin=18.00 iin=12.503 iout=1.1085 T=25.0 d=0.7021 vref=150.00/150.00 K1=1 K2=1 fan=1 sim=1 link=1 fault=- first=- ovr=0 cap=0
+    ST state=RUN_CL ctrl=HINF vo=149.65 vin=18.00 iin=12.503 iout=1.1085 T=25.0 d=0.7021 vref=150.00/150.00 K1=1 K2=1 fan=1 sim=1 link=1 fault=- first=- ovr=0 cap=0 rst=?
   [LOLOS] SIM: pin relai fisik tetap LOW
   [LOLOS] SIM: closed-loop di model on-chip mencapai ~150 V
   [LOLOS] SIM: power stage asli tidak menerima daya

@@ -23,6 +23,7 @@ static lim_t lim;
 
 static volatile int   ntc_check   = 1;
 static volatile int   noload_chk  = 1;
+static const char    *rst_cause_txt = "?";   /* sebab reset terakhir (dari RCC->CSR saat boot) */
 static volatile int   link_stop   = 1;
 static volatile int   fan_mode    = 0;    /* 0 auto, 1 on, 2 off */
 static volatile float drate       = OL_DRATE_DEFAULT;
@@ -570,6 +571,7 @@ void qbc_isr(const qbc_raw_t *raw, qbc_out_t *out)
  *  API loop
  * ====================================================================================== */
 void qbc_set_link(int connected) { link_ok = connected ? 1 : 0; }
+void qbc_set_reset_cause(const char *c) { if (c) rst_cause_txt = c; }
 void qbc_external_fault(uint32_t f) { ext_fault |= f; }
 void qbc_hw_stats(uint32_t isr_cycles, uint32_t overruns, uint32_t sysclk_hz, int hse)
 {
@@ -931,6 +933,7 @@ static int print_status(char *r, int n)
     pos = put_s(r, n, pos, " first=");    pos = fmt_faults(r, n, pos, fault_first);
     pos = put_s(r, n, pos, " ovr=");      pos = put_u(r, n, pos, hw_ovr);
     pos = put_s(r, n, pos, " cap=");      pos = put_u(r, n, pos, (uint32_t)cap_state);
+    pos = put_s(r, n, pos, " rst=");      pos = put_s(r, n, pos, rst_cause_txt);
     put_s(r, n, pos, "\r\n");
     return 1;
 }

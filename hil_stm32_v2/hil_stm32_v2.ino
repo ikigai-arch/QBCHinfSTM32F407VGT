@@ -92,6 +92,7 @@ void setup()
     qbc_init();
     hw_init();                     /* TIM1 jalan dengan MOE = 0 (PWM LOW), ADC + ISR aktif */
     hw_iwdg_start();
+    qbc_set_reset_cause(hw_reset_cause());   /* teks boot dibuang bila USB belum tersambung; 'st' dan baris link menampilkan lagi */
     tx_puts("\r\n# " QBC_FW_VERSION "\r\n# reset: ");
     tx_puts(hw_reset_cause());
     tx_puts(hw_clock_is_hse() == 1 ? "  clock: HSE 168 MHz\r\n" : "  clock: HSI (HSE GAGAL) - cek kristal\r\n");
@@ -111,7 +112,11 @@ void loop()
     int dtr = Serial.dtr() ? 1 : 0;
     if (dtr != last_dtr) {
         qbc_set_link(dtr);
-        if (dtr && last_dtr == 0) tx_puts("# link USB tersambung\r\n");
+        if (dtr && last_dtr == 0) {
+            tx_puts("# link USB tersambung (reset terakhir: ");
+            tx_puts(hw_reset_cause());
+            tx_puts(")\r\n");
+        }
         last_dtr = dtr;
     }
 
